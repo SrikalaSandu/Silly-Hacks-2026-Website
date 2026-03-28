@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SYSTEM ALERT</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=VT323&display=swap');
+
+  :root {
+    --red: #ff2020;
+    --green: #00ff41;
+    --dark: #0a0a0a;
+    --mid: #111;
+    --dim: #1a1a1a;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--dark);
+    color: var(--green);
+    font-family: 'Share Tech Mono', monospace;
+    min-height: 100vh;
+    overflow: hidden;
+    position: relative;
+  }
+
+  /* Scanline overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.15) 2px,
+      rgba(0,0,0,0.15) 4px
+    );
+    pointer-events: none;
+    z-index: 999;
+  }
+
+  /* CRT flicker */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(ellipse at center, transparent 60%, rgba(0,0,0,0.6) 100%);
+    pointer-events: none;
+    z-index: 998;
+    animation: flicker 0.15s infinite;
+  }
+
+  @keyframes flicker {
+    0%,100% { opacity: 1; }
+    92% { opacity: 1; }
+    93% { opacity: 0.85; }
+    94% { opacity: 1; }
+    96% { opacity: 0.9; }
+    97% { opacity: 1; }
+  }
+
+  #matrix-bg {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    opacity: 0.15;
+  }
+
+  .screen {
+    position: relative;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 20px;
+  }
+
+  /* ─── HACK SCREEN ─── */
+  #hack-screen { display: flex; }
+  #data-gone-screen { display: none; }
+
+  .skull {
+    font-size: clamp(60px, 12vw, 100px);
+    animation: pulse-red 0.8s infinite;
+    margin-bottom: 10px;
+  }
+
+  @keyframes pulse-red {
+    0%,100% { text-shadow: 0 0 20px var(--red), 0 0 40px var(--red); color: var(--red); }
+    50%      { text-shadow: 0 0 5px #ff8888; color: #ff8888; }
+  }
+
+  .alert-badge {
+    font-family: 'VT323', monospace;
+    font-size: clamp(14px, 3vw, 18px);
+    color: var(--red);
+    letter-spacing: 6px;
+    text-transform: uppercase;
+    border: 1px solid var(--red);
+    padding: 4px 16px;
+    margin-bottom: 24px;
+    animation: blink-border 1s step-start infinite;
+  }
+
+  @keyframes blink-border {
+    50% { border-color: transparent; }
+  }
+
+  .main-title {
+    font-family: 'VT323', monospace;
+    font-size: clamp(36px, 10vw, 88px);
+    color: var(--red);
+    text-align: center;
+    line-height: 1;
+    text-shadow: 0 0 30px rgba(255,32,32,0.8);
+    animation: glitch 3s infinite;
+    margin-bottom: 8px;
+  }
+
+  @keyframes glitch {
+    0%,90%,100% { transform: translate(0); clip-path: none; }
+    91% { transform: translate(-3px, 1px); clip-path: polygon(0 20%, 100% 20%, 100% 40%, 0 40%); color: #0ff; }
+    92% { transform: translate(3px, -1px); clip-path: polygon(0 60%, 100% 60%, 100% 80%, 0 80%); color: #f0f; }
+    93% { transform: translate(0); clip-path: none; }
+  }
+
+  .sub-title {
+    font-family: 'VT323', monospace;
+    font-size: clamp(22px, 5vw, 42px);
+    color: #ff6666;
+    text-align: center;
+    margin-bottom: 30px;
+    letter-spacing: 2px;
+  }
+
+  .progress-section {
+    width: min(520px, 90vw);
+    margin-bottom: 28px;
+  }
+
+  .progress-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--red);
+    margin-bottom: 5px;
+    letter-spacing: 2px;
+  }
+
+  .progress-bar {
+    height: 12px;
+    background: #1a0000;
+    border: 1px solid var(--red);
+    overflow: hidden;
+    position: relative;
+  }
+
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #660000, var(--red));
+    width: 0%;
+    transition: width 0.05s linear;
+    box-shadow: 0 0 8px var(--red);
+  }
+
+  .log-box {
+    width: min(520px, 90vw);
+    height: 110px;
+    background: #0a0000;
+    border: 1px solid #330000;
+    padding: 10px;
+    overflow: hidden;
+    margin-bottom: 28px;
+    font-size: 11px;
+    color: #cc2222;
+    letter-spacing: 1px;
+  }
+
+  .log-line { margin-bottom: 4px; opacity: 0; animation: fadein 0.3s forwards; }
+  @keyframes fadein { to { opacity: 1; } }
+
+  /* ─── MATH CHALLENGE BOX ─── */
+  .challenge-box {
+    width: min(520px, 90vw);
+    border: 1px solid #ff4444;
+    background: #0d0000;
+    padding: 24px;
+    text-align: center;
+    box-shadow: 0 0 30px rgba(255,0,0,0.2), inset 0 0 20px rgba(255,0,0,0.05);
+  }
+
+  .challenge-box h2 {
+    font-family: 'VT323', monospace;
+    font-size: clamp(22px, 5vw, 34px);
+    color: var(--green);
+    margin-bottom: 8px;
+    letter-spacing: 2px;
+  }
+
+  .question-text {
+    font-size: 13px;
+    color: #aaa;
+    margin-bottom: 18px;
+    line-height: 1.6;
+  }
+
+  .math-q {
+    font-family: 'VT323', monospace;
+    font-size: clamp(28px, 6vw, 48px);
+    color: #ffdd00;
+    margin-bottom: 18px;
+    text-shadow: 0 0 10px rgba(255,220,0,0.6);
+  }
+
+  .input-row {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    align-items: center;
+    margin-bottom: 14px;
+  }
+
+  #answer-input {
+    background: #000;
+    border: 1px solid var(--green);
+    color: var(--green);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 24px;
+    padding: 10px 16px;
+    width: 90px;
+    text-align: center;
+    outline: none;
+    letter-spacing: 4px;
+    box-shadow: 0 0 8px rgba(0,255,65,0.3);
+    caret-color: var(--green);
+  }
+
+  #answer-input:focus { box-shadow: 0 0 16px rgba(0,255,65,0.5); }
+
+  .submit-btn {
+    background: transparent;
+    border: 1px solid var(--green);
+    color: var(--green);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 14px;
+    padding: 10px 20px;
+    cursor: pointer;
+    letter-spacing: 2px;
+    transition: all 0.2s;
+  }
+
+  .submit-btn:hover {
+    background: var(--green);
+    color: #000;
+    box-shadow: 0 0 20px rgba(0,255,65,0.6);
+  }
+
+  .error-msg {
+    font-size: 12px;
+    color: var(--red);
+    min-height: 18px;
+    letter-spacing: 1px;
+    animation: shake 0.4s;
+  }
+
+  @keyframes shake {
+    0%,100% { transform: translateX(0); }
+    20%,60%  { transform: translateX(-5px); }
+    40%,80%  { transform: translateX(5px); }
+  }
+
+  .timer-text {
+    font-size: 11px;
+    color: #555;
+    margin-top: 10px;
+    letter-spacing: 2px;
+  }
+
+  /* ─── DATA GONE SCREEN ─── */
+  #data-gone-screen {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 40px 20px;
+    animation: screenIn 0.5s ease;
+  }
+
+  @keyframes screenIn {
+    from { opacity: 0; transform: scale(0.95); }
+    to   { opacity: 1; transform: scale(1); }
+  }
+
+  .gone-skull { font-size: 90px; margin-bottom: 16px; animation: spin 0.6s ease; }
+  @keyframes spin { from { transform: rotate(-30deg) scale(0.5); opacity:0; } }
+
+  .gone-title {
+    font-family: 'VT323', monospace;
+    font-size: clamp(48px, 14vw, 110px);
+    color: var(--red);
+    line-height: 1;
+    text-shadow: 0 0 40px rgba(255,0,0,0.9);
+    margin-bottom: 6px;
+    animation: glitch 2s infinite;
+  }
+
+  .gone-sub {
+    font-family: 'VT323', monospace;
+    font-size: clamp(20px, 5vw, 36px);
+    color: #ff6666;
+    margin-bottom: 30px;
+    letter-spacing: 3px;
+  }
+
+  .deleted-list {
+    font-size: 12px;
+    color: #cc3333;
+    line-height: 2;
+    margin-bottom: 30px;
+    text-align: left;
+    border-left: 2px solid #330000;
+    padding-left: 16px;
+  }
+
+  .deleted-list span { display: block; animation: fadein 0.3s forwards; opacity: 0; }
+
+  .april-reveal {
+    margin-top: 20px;
+    padding: 20px 30px;
+    border: 1px solid #444;
+    background: #0a0a0a;
+    color: #888;
+    font-size: 13px;
+    letter-spacing: 2px;
+    animation: reveal 1s 2s both;
+  }
+
+  @keyframes reveal {
+    from { opacity: 0; transform: translateY(20px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .april-reveal .big {
+    font-family: 'VT323', monospace;
+    font-size: 42px;
+    color: var(--green);
+    display: block;
+    margin-top: 6px;
+    text-shadow: 0 0 20px rgba(0,255,65,0.6);
+    letter-spacing: 4px;
+  }
+
+  .restart-btn {
+    display: inline-block;
+    margin-top: 16px;
+    background: transparent;
+    border: 1px solid #444;
+    color: #555;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    padding: 8px 18px;
+    cursor: pointer;
+    letter-spacing: 2px;
+    transition: all 0.2s;
+  }
+
+  .restart-btn:hover { border-color: var(--green); color: var(--green); }
+</style>
+</head>
+<body>
+
+<canvas id="matrix-bg"></canvas>
+
+<!-- ═══ HACK SCREEN ═══ -->
+<div class="screen" id="hack-screen">
+  <div class="skull">💀</div>
+  <div class="alert-badge">⚠ CRITICAL SECURITY ALERT ⚠</div>
+  <div class="main-title">YOU'VE BEEN HACKED</div>
+  <div class="sub-title">ALL DATA HAS BEEN COMPROMISED</div>
+
+  <div class="progress-section">
+    <div class="progress-label">
+      <span>DELETING FILES...</span>
+      <span id="pct">0%</span>
+    </div>
+    <div class="progress-bar"><div class="progress-fill" id="prog"></div></div>
+  </div>
+
+  <div class="log-box" id="log-box"></div>
+
+  <div class="challenge-box" id="challenge-box" style="display:none;">
+    <h2>⚡ LAST CHANCE TO SAVE DATA ⚡</h2>
+    <p class="question-text">Enter the correct answer to restore all files.<br>You have ONE attempt.</p>
+    <div class="math-q" id="math-question"></div>
+    <div class="input-row">
+      <input type="text" id="answer-input" maxlength="2" placeholder="??" autocomplete="off" inputmode="numeric" />
+      <button class="submit-btn" onclick="checkAnswer()">SUBMIT</button>
+    </div>
+    <div class="error-msg" id="err-msg"></div>
+    <div class="timer-text">SYSTEM WILL WIPE IN <span id="countdown">10</span> SECONDS IF NO ANSWER</div>
+  </div>
+</div>
+
+<!-- ═══ DATA GONE SCREEN ═══ -->
+<div class="screen" id="data-gone-screen">
+  <div class="gone-skull">💀</div>
+  <div class="gone-title">DATA GONE</div>
+  <div class="gone-sub">PERMANENTLY DELETED · UNRECOVERABLE</div>
+  <div class="deleted-list" id="deleted-list"></div>
+  <div class="april-reveal">
+    just kidding though 😄
+    <span class="big">HAPPY APRIL FOOLS!</span>
+  </div>
+  <button class="restart-btn" onclick="location.reload()">[ prank again ]</button>
+</div>
+
+<script>
+// ── Matrix rain ──
+const canvas = document.getElementById('matrix-bg');
+const ctx = canvas.getContext('2d');
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+const cols = Math.floor(canvas.width / 16);
+const drops = Array(cols).fill(1);
+function drawMatrix() {
+  ctx.fillStyle = 'rgba(0,0,0,0.05)';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = '#00ff41';
+  ctx.font = '14px Share Tech Mono';
+  drops.forEach((y, i) => {
+    const ch = String.fromCharCode(33 + Math.random() * 93);
+    ctx.fillText(ch, i * 16, y * 16);
+    if (y * 16 > canvas.height && Math.random() > 0.975) drops[i] = 0;
+    drops[i]++;
+  });
+}
+setInterval(drawMatrix, 50);
+
+// ── Log messages ──
+const logMessages = [
+  '> BREACH DETECTED — FIREWALL BYPASSED',
+  '> SCANNING DISK PARTITIONS...',
+  '> /home/user/documents .......... [DELETED]',
+  '> /home/user/pictures ........... [DELETED]',
+  '> ENCRYPTING BACKUP DRIVES...',
+  '> /Users/Desktop/important.pdf .. [WIPED]',
+  '> KEYLOGGER INSTALLED ✓',
+  '> UPLOADING DATA TO REMOTE SERVER',
+  '> /Users/passwords.txt .......... [STOLEN]',
+  '> CONTACTS EXPORTED ✓',
+  '> BROWSER HISTORY CAPTURED ✓',
+  '> CREDIT CARD DATA FOUND — EXPORTING...',
+  '> FORMATTING DRIVE C:\\ ...........',
+];
+
+// ── Math: answer is 3 digits, can only type 2 ──
+// e.g. "47 × 3" = 141, but input maxlength=2 so can never type 141
+const questions = [
+  { q: '47 × 3 = ?',    a: 141 },
+  { q: '25 × 6 = ?',    a: 150 },
+  { q: '99 + 234 = ?',  a: 333 },
+  { q: '88 × 2 = ?',    a: 176 },
+  { q: '64 + 128 = ?',  a: 192 },
+  { q: '13 × 13 = ?',   a: 169 },
+  { q: '77 + 55 = ?',   a: 132 },
+];
+const chosen = questions[Math.floor(Math.random() * questions.length)];
+
+// ── Progress bar ──
+let pct = 0;
+let logIdx = 0;
+const prog = document.getElementById('prog');
+const pctEl = document.getElementById('pct');
+const logBox = document.getElementById('log-box');
+const challengeBox = document.getElementById('challenge-box');
+
+function addLog() {
+  if (logIdx < logMessages.length) {
+    const line = document.createElement('div');
+    line.className = 'log-line';
+    line.textContent = logMessages[logIdx++];
+    line.style.animationDelay = '0s';
+    logBox.appendChild(line);
+    logBox.scrollTop = logBox.scrollHeight;
+  }
+}
+
+const progInterval = setInterval(() => {
+  pct += 1.1;
+  if (pct > 100) pct = 100;
+  prog.style.width = pct + '%';
+  pctEl.textContent = Math.floor(pct) + '%';
+  if (pct % 8 < 1.2) addLog();
+  if (pct >= 100) {
+    clearInterval(progInterval);
+    setTimeout(showChallenge, 400);
+  }
+}, 60);
+
+function showChallenge() {
+  challengeBox.style.display = 'block';
+  document.getElementById('math-question').textContent = chosen.q;
+  challengeBox.scrollIntoView({ behavior: 'smooth' });
+  startCountdown();
+}
+
+// ── Countdown ──
+let timer = 10;
+let countdownInterval;
+function startCountdown() {
+  const el = document.getElementById('countdown');
+  countdownInterval = setInterval(() => {
+    timer--;
+    el.textContent = timer;
+    if (timer <= 0) {
+      clearInterval(countdownInterval);
+      showDataGone();
+    }
+  }, 1000);
+}
+
+// ── Answer check ──
+function checkAnswer() {
+  clearInterval(countdownInterval);
+  const val = document.getElementById('answer-input').value.trim();
+  // They can only type 2 chars, so they can NEVER match a 3-digit answer
+  const errEl = document.getElementById('err-msg');
+  errEl.textContent = '✗ WRONG ANSWER — INITIATING DATA WIPE';
+  errEl.style.animation = 'none';
+  void errEl.offsetWidth; // reflow
+  errEl.style.animation = 'shake 0.4s';
+  setTimeout(showDataGone, 1200);
+}
+
+// Enter key also submits
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && challengeBox.style.display !== 'none') checkAnswer();
+});
+
+// Only allow digit input, max 2 chars
+document.getElementById('answer-input').addEventListener('input', function() {
+  this.value = this.value.replace(/\D/g, '').slice(0, 2);
+});
+
+// ── Data gone screen ──
+const deletedItems = [
+  '> 4,821 photos ................... permanently deleted',
+  '> 12 years of documents .......... shredded',
+  '> All saved passwords ............ exported',
+  '> Browser history (all time) ..... uploaded',
+  '> Contacts & messages ............ sold',
+  '> Bank details ................... transferred',
+  '> Your search history 😬 ......... published',
+];
+
+function showDataGone() {
+  document.getElementById('hack-screen').style.display = 'none';
+  const gone = document.getElementById('data-gone-screen');
+  gone.style.display = 'flex';
+
+  const list = document.getElementById('deleted-list');
+  deletedItems.forEach((item, i) => {
+    const span = document.createElement('span');
+    span.textContent = item;
+    span.style.animationDelay = (i * 0.15) + 's';
+    list.appendChild(span);
+  });
+}
+</script>
+</body>
+</html>
